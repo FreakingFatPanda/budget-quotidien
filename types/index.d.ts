@@ -1,16 +1,18 @@
 export type Budget = {
-  /** Part de la semaine (en %) prévue pour la journée en cours. */
+  /** Part de la semaine (en %) prévue pour aujourd'hui ; 0 un jour de repos. */
   perDay: number
-  /** Part de la semaine (en %) déjà utilisée depuis le début de la journée. */
+  /** Part de la semaine (en %) utilisée depuis minuit. */
   usedToday: number
   /** Part de la semaine (en %) utilisée au total. */
   weekUsed: number
-  /** Journées restantes avant la remise à zéro, la journée en cours comprise. */
+  /** Jours de travail restants avant la remise à zéro, aujourd'hui compris. */
   daysLeft: number
-  /** Millisecondes avant la prochaine journée. */
+  /** Millisecondes avant minuit. */
   msToNewDay: number
   /** Millisecondes avant la remise à zéro de la semaine. */
   msToReset: number
+  /** Aujourd'hui est un jour de repos. */
+  isRest: boolean
 }
 
 declare module 'claude-code' {
