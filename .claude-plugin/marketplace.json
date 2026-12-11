@@ -1,0 +1,5 @@
+{
+  "name": "budget-quotidien",
+  "owner": { "name": "FreakingFatPanda" },
+  "plugins": [{ "name": "budget-quotidien", "source": "./" }]
+}
