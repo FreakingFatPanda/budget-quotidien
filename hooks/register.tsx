@@ -141,7 +141,6 @@ async function refresh($: EngineInterface, limits: SessionRateLimit[]): Promise<
     usedToday: Math.max(0, week.percentUsed - start.used),
     weekUsed: week.percentUsed,
     daysLeft,
-    msToNewDay: Math.max(0, nextDay(today) - now),
     msToReset: Math.max(0, resetAt - now),
     isRest,
   }
@@ -174,7 +173,7 @@ async function warn($: EngineInterface, b: Budget, today: number): Promise<void>
   if (b.isRest) {
     $.ui.toast(`Aujourd'hui est un jour de repos : tu as déjà utilisé ${pct(b.usedToday)} de ta semaine.`)
   } else if (level === 2) {
-    $.ui.toast(`Budget du jour atteint (${pct(b.usedToday)} sur ${pct(b.perDay)}). Nouvelle journée dans ${duration(b.msToNewDay)}.`)
+    $.ui.toast(`Budget du jour atteint (${pct(b.usedToday)} sur ${pct(b.perDay)}).`)
   } else {
     $.ui.toast(`80 % du budget du jour utilisé (${pct(b.usedToday)} sur ${pct(b.perDay)}).`)
   }
@@ -200,7 +199,6 @@ async function details($: EngineInterface, b: Budget): Promise<string> {
   if (biggest && biggest.day === startOfDay(now)) {
     lines.push(`Plus gros message aujourd'hui : ${pct(biggest.cost)}.`)
   }
-  lines.push(`Nouvelle journée à minuit, dans ${duration(b.msToNewDay)}.`)
   lines.push('')
   lines.push(`Semaine : ${pct(b.weekUsed)} utilisés, ${pct(Math.max(0, 100 - b.weekUsed))} restants  ${barText(b.weekUsed, 100)}`)
   lines.push(`Remise à zéro dans ${duration(b.msToReset)} (${b.daysLeft} jour${b.daysLeft > 1 ? 's' : ''} de travail restant${b.daysLeft > 1 ? 's' : ''}).`)
