@@ -448,7 +448,7 @@ export const register: Register = on => {
         <Box>
           <Text color={color}>Jour de repos{b.usedToday > 0 ? ` (déjà ${pct(b.usedToday)} utilisés)` : ''}</Text>
           <Text dimColor>
-            {' '}· semaine {pct(b.weekUsed)} · nouvelle journée dans {duration(b.msToNewDay)}
+            {' '}· semaine {pct(b.weekUsed)}
           </Text>
         </Box>
       )
@@ -474,7 +474,7 @@ export const register: Register = on => {
         </Text>
         {big ? <Text color="warning">{'  '}· dernier message : {pct(big.cost)}</Text> : null}
         <Text dimColor>
-          {' '}· semaine {pct(b.weekUsed)} · nouvelle journée dans {duration(b.msToNewDay)}
+          {' '}· semaine {pct(b.weekUsed)}
         </Text>
       </Box>
     )
