@@ -460,20 +460,26 @@ export const register: Register = on => {
         : b.usedToday === 0
           ? `${pct(b.perDay)} disponibles aujourd'hui`
           : `Reste ${pct(left)} sur ${pct(b.perDay)} aujourd'hui`
-    const { full, rest } = bar(b.usedToday, b.perDay)
     const big = await read($, bigMessage)
+    const statusText = `  ${status}`
+    const bigText = big ? `  · dernier message : ${pct(big.cost)}` : ''
+    const weekText = ` · semaine ${pct(b.weekUsed)}`
+    // Autant de blocs que la place laissée par le texte (14 au minimum).
+    const textLength = statusText.length + bigText.length + weekText.length
+    const cells = Math.max(14, e.props.bodyColumns - textLength - 1)
+    const { full, rest } = bar(b.usedToday, b.perDay, cells)
 
     return (
       <Box>
-        <Text color={color}>{full}</Text>
-        <Text dimColor>{rest}</Text>
-        <Text color={color}>
-          {'  '}{status}
-        </Text>
-        {big ? <Text color="warning">{'  '}· dernier message : {pct(big.cost)}</Text> : null}
-        <Text dimColor>
-          {' '}· semaine {pct(b.weekUsed)}
-        </Text>
+        <Box flexShrink={1} overflow="hidden" height={1}>
+          <Text color={color}>{full}</Text>
+          <Text dimColor>{rest}</Text>
+        </Box>
+        <Box flexShrink={0}>
+          <Text color={color}>{statusText}</Text>
+          {bigText ? <Text color="warning">{bigText}</Text> : null}
+          <Text dimColor>{weekText}</Text>
+        </Box>
       </Box>
     )
   })
