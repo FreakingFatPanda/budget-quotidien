@@ -1,6 +1,6 @@
 {
   "name": "budget-quotidien",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "description": "Divise ta limite hebdo Claude restante par les jours restants et affiche ton budget du jour au-dessus du prompt",
   "types": "./types/index.d.ts"
 }
