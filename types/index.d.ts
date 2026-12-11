@@ -15,8 +15,16 @@ export type Budget = {
   isRest: boolean
 }
 
+/** Le dernier message, quand il a coûté cher. */
+export type BigMessage = {
+  /** Part de la semaine (en %) qu'il a coûtée. */
+  cost: number
+  /** Part du budget du jour (en %) qu'il a coûtée. */
+  share: number
+}
+
 declare module 'claude-code' {
   interface PluginState {
-    'budget-quotidien': { budget: Budget | null }
+    'budget-quotidien': { budget: Budget | null; bigMessage: BigMessage | null }
   }
 }

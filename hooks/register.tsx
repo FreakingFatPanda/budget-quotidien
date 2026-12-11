@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, SessionRateLimit } from 'claude-code'
 
-import type { Budget } from '../types'
+import type { BigMessage, Budget } from '../types'
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -14,11 +14,21 @@ const PASS_MS = 30 * MINUTE
 const DAY_NAMES = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam']
 
 const budget = atom({ plugin: 'budget-quotidien', key: 'budget' } as const, null)
+const bigMessage = atom({ plugin: 'budget-quotidien', key: 'bigMessage' } as const, null)
 
 type DayStart = { day: number; used: number }
 type Warned = { day: number; level: number }
 type HistoryEntry = { day: number; used: number; perDay: number; isRest: boolean }
 type Pending = { text: string; at: number }
+type Biggest = { day: number; cost: number }
+
+/**
+ * Un message est « gros » s'il coûte au moins 2 % de la semaine et au moins
+ * 15 % du budget du jour. En dessous, rien ne s'affiche.
+ */
+function isBig(cost: number, perDay: number): boolean {
+  return cost >= 2 && cost >= perDay * 0.15
+}
 
 // ─── Petits outils ────────────────────────────────────────────────────────────
 
@@ -81,6 +91,11 @@ async function restDays($: EngineInterface): Promise<number[]> {
 
 async function isBrakeOn($: EngineInterface): Promise<boolean> {
   return (await $.store.get('frein')) !== false
+}
+
+/** Désactivées par défaut tant qu'elles sont en test : /budget gros on pour les activer. */
+async function isBigAlertOn($: EngineInterface): Promise<boolean> {
+  return (await $.store.get('grosMessages')) === true
 }
 
 // ─── Calcul du budget ─────────────────────────────────────────────────────────
@@ -181,6 +196,10 @@ async function details($: EngineInterface, b: Budget): Promise<string> {
     lines.push(`Aujourd'hui : ${pct(b.usedToday)} utilisés sur ${pct(b.perDay)}  ${barText(b.usedToday, b.perDay)}`)
     lines.push(left >= 0 ? `Il te reste ${pct(left)} pour aujourd'hui.` : `Tu as dépassé de ${pct(-left)} aujourd'hui.`)
   }
+  const biggest = (await $.store.get('biggest')) as Biggest | undefined
+  if (biggest && biggest.day === startOfDay(now)) {
+    lines.push(`Plus gros message aujourd'hui : ${pct(biggest.cost)}.`)
+  }
   lines.push(`Nouvelle journée à minuit, dans ${duration(b.msToNewDay)}.`)
   lines.push('')
   lines.push(`Semaine : ${pct(b.weekUsed)} utilisés, ${pct(Math.max(0, 100 - b.weekUsed))} restants  ${barText(b.weekUsed, 100)}`)
@@ -210,6 +229,7 @@ async function details($: EngineInterface, b: Budget): Promise<string> {
   lines.push('')
   lines.push(`Jours de repos : ${rest.length > 0 ? rest.map(d => DAY_NAMES[d]).join(', ') : 'aucun'}  (/budget repos sam dim)`)
   lines.push(`Frein : ${(await isBrakeOn($)) ? 'activé' : 'désactivé'}  (/budget frein on|off)`)
+  lines.push(`Alertes gros messages : ${(await isBigAlertOn($)) ? 'activées' : 'désactivées'}  (/budget gros on|off)`)
   lines.push(`Heure locale lue par le mod : ${clock(now)}`)
 
   return lines.join('\n')
@@ -255,13 +275,57 @@ async function refreshNow($: EngineInterface): Promise<void> {
 const BRAKED_ORIGINS = ['composer', 'bridge', 'sdk', 'unclassified']
 
 export const register: Register = on => {
+  /** La semaine utilisée (en %) au début du message en cours. */
+  let turnStartWeek: number | null = null
+
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined) {
+      const b = await read($, budget)
+      turnStartWeek = b ? b.weekUsed : null
+    }
+
+    return next(e)
+  })
+
+  on('turn.complete', async ($, e, next) => {
+    const result = await next(e)
+    if (e.agentId !== undefined || turnStartWeek === null) return result
+
+    const startWeek = turnStartWeek
+    turnStartWeek = null
+    if (!(await isBigAlertOn($))) {
+      await update($, bigMessage, () => null)
+      return result
+    }
+    await refreshNow($)
+    const b = await read($, budget)
+    if (!b) return result
+
+    const cost = b.weekUsed - startWeek
+    if (cost > 0 && isBig(cost, b.perDay)) {
+      const now = await $.clock.now()
+      const share = b.perDay > 0 ? Math.round((cost / b.perDay) * 100) : 100
+      await update($, bigMessage, () => ({ cost, share }))
+      $.ui.toast(`Gros message : ${pct(cost)} de ta semaine, soit ${share} % de ton budget du jour.`)
+      const today = startOfDay(now)
+      const biggest = (await $.store.get('biggest')) as Biggest | undefined
+      if (!biggest || biggest.day !== today || cost > biggest.cost) {
+        await $.store.set('biggest', { day: today, cost })
+      }
+    } else {
+      await update($, bigMessage, () => null)
+    }
+
+    return result
+  })
+
   on('session.start', async ($, e, next) => {
     const result = await next(e)
     // Efface l'ancienne ligne d'état de la version 0.2 (la barre suffit).
     $.ui.status(undefined)
     await $.command.register({
       name: 'budget',
-      description: 'Budget du jour : détail, historique, jours de repos (repos sam dim), frein (frein on|off)',
+      description: 'Budget du jour : détail, jours de repos (repos sam dim), frein (frein on|off), gros messages (gros on|off)',
     })
     await refreshNow($)
 
@@ -298,13 +362,31 @@ export const register: Register = on => {
       return { text: `Frein : ${(await isBrakeOn($)) ? 'activé' : 'désactivé'}. Pour changer : /budget frein on  ou  /budget frein off`, isTextDisplayOnly: true }
     }
 
+    if (sub === 'gros') {
+      const arg = (words[1] ?? '').toLowerCase()
+      if (arg === 'on' || arg === 'off') {
+        await $.store.set('grosMessages', arg === 'on')
+        if (arg === 'off') await update($, bigMessage, () => null)
+        return {
+          text: arg === 'on'
+            ? 'Alertes gros messages activées : un message qui coûte au moins 2 % de ta semaine sera signalé.'
+            : 'Alertes gros messages désactivées : plus de notification ni de mention dans la barre.',
+          isTextDisplayOnly: true,
+        }
+      }
+      return {
+        text: `Alertes gros messages : ${(await isBigAlertOn($)) ? 'activées' : 'désactivées'}. Pour changer : /budget gros on  ou  /budget gros off`,
+        isTextDisplayOnly: true,
+      }
+    }
+
     if (sub === 'repos' || sub === 'repo' || sub === 'rest') {
       return { text: await setRest($, words.slice(1)), isTextDisplayOnly: true }
     }
 
     if (sub !== '') {
       return {
-        text: `Commande inconnue : « ${words.join(' ')} ».\n  /budget                 le détail\n  /budget repos sam dim   les jours de repos (aucun pour les enlever)\n  /budget frein on|off    le frein`,
+        text: `Commande inconnue : « ${words.join(' ')} ».\n  /budget                 le détail\n  /budget repos sam dim   les jours de repos (aucun pour les enlever)\n  /budget frein on|off    le frein\n  /budget gros on|off     les alertes de gros messages`,
         isTextDisplayOnly: true,
       }
     }
@@ -381,6 +463,7 @@ export const register: Register = on => {
           ? `${pct(b.perDay)} disponibles aujourd'hui`
           : `Reste ${pct(left)} sur ${pct(b.perDay)} aujourd'hui`
     const { full, rest } = bar(b.usedToday, b.perDay)
+    const big = await read($, bigMessage)
 
     return (
       <Box>
@@ -389,6 +472,7 @@ export const register: Register = on => {
         <Text color={color}>
           {'  '}{status}
         </Text>
+        {big ? <Text color="warning">{'  '}· dernier message : {pct(big.cost)}</Text> : null}
         <Text dimColor>
           {' '}· semaine {pct(b.weekUsed)} · nouvelle journée dans {duration(b.msToNewDay)}
         </Text>

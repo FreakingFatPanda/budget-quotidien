@@ -17,6 +17,7 @@ Il prend ce qu'il te reste de ta limite de la semaine, le divise par le nombre d
 - **Frein** (activé par défaut) : une fois le budget du jour dépassé, un message n'est envoyé que si tu le renvoies dans les 2 minutes ; le frein se lève alors 30 minutes.
 - **Jours de repos** : les jours choisis ne reçoivent pas de budget, qui est réparti sur les autres jours.
 - **Historique** : `/budget` montre ta consommation jour par jour sur la semaine.
+- **Gros messages** (désactivé par défaut, en test : `/budget gros on`) : quand un message coûte au moins 2 % de la semaine et 15 % du budget du jour, une notification le dit et la barre affiche `· dernier message : 3 %`. Les petits messages ne montrent rien.
 
 Les journées vont de minuit à minuit, à l'heure de ton ordinateur.
 
@@ -27,6 +28,7 @@ Les journées vont de minuit à minuit, à l'heure de ton ordinateur.
 | `/budget` | Détail du jour et de la semaine, rythme, historique jour par jour |
 | `/budget repos sam dim` | Choisit les jours de repos (`/budget repos aucun` pour les enlever) |
 | `/budget frein off` | Coupe le frein (`/budget frein on` pour le remettre) |
+| `/budget gros on` | Active les alertes de gros messages (`/budget gros off` pour les couper) |
 
 ## Prérequis
 
