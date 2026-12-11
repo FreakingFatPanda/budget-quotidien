@@ -464,17 +464,37 @@ export const register: Register = on => {
     const statusText = `  ${status}`
     const bigText = big ? `  · dernier message : ${pct(big.cost)}` : ''
     const weekText = ` · semaine ${pct(b.weekUsed)}`
-    // Autant de blocs que la place laissée par le texte (14 au minimum).
-    const textLength = statusText.length + bigText.length + weekText.length
-    const cells = Math.max(14, e.props.bodyColumns - textLength - 1)
-    const { full, rest } = bar(b.usedToday, b.perDay, cells)
-
-    return (
-      <Box>
-        <Box flexShrink={1} overflow="hidden" height={1}>
+    let barTree
+    if (e.surface === 'terminal') {
+      // Terminal : un bloc par cellule, autant que la place laissée par le texte.
+      const textLength = statusText.length + bigText.length + weekText.length
+      const cells = Math.max(14, e.props.bodyColumns - textLength - 1)
+      const { full, rest } = bar(b.usedToday, b.perDay, cells)
+      barTree = (
+        <Box flexShrink={0}>
           <Text color={color}>{full}</Text>
           <Text dimColor>{rest}</Text>
         </Box>
+      )
+    } else {
+      // Ailleurs les blocs n'ont pas la largeur d'une cellule : les deux parts
+      // prennent leur fraction de la place et coupent les blocs en trop.
+      const ratio = b.perDay > 0 ? Math.min(1, Math.max(0, b.usedToday / b.perDay)) : b.usedToday > 0 ? 1 : 0
+      barTree = (
+        <Box flexGrow={1} flexShrink={1} minWidth={10} overflow="hidden" height={1}>
+          <Box flexGrow={ratio} flexShrink={1} width={0} minWidth={0} overflow="hidden" height={1}>
+            <Text color={color} wrap="clip">{'▰'.repeat(300)}</Text>
+          </Box>
+          <Box flexGrow={1 - ratio} flexShrink={1} width={0} minWidth={0} overflow="hidden" height={1}>
+            <Text dimColor wrap="clip">{'▱'.repeat(300)}</Text>
+          </Box>
+        </Box>
+      )
+    }
+
+    return (
+      <Box>
+        {barTree}
         <Box flexShrink={0}>
           <Text color={color}>{statusText}</Text>
           {bigText ? <Text color="warning">{bigText}</Text> : null}
