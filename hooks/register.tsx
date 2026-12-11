@@ -460,20 +460,25 @@ export const register: Register = on => {
         : b.usedToday === 0
           ? `${pct(b.perDay)} disponibles aujourd'hui`
           : `Reste ${pct(left)} sur ${pct(b.perDay)} aujourd'hui`
-    const { full, rest } = bar(b.usedToday, b.perDay)
+    const ratio = b.perDay > 0 ? Math.min(1, Math.max(0, b.usedToday / b.perDay)) : b.usedToday > 0 ? 1 : 0
     const big = await read($, bigMessage)
 
+    // La barre prend toute la largeur laissée par le texte.
     return (
       <Box>
-        <Text color={color}>{full}</Text>
-        <Text dimColor>{rest}</Text>
-        <Text color={color}>
-          {'  '}{status}
-        </Text>
-        {big ? <Text color="warning">{'  '}· dernier message : {pct(big.cost)}</Text> : null}
-        <Text dimColor>
-          {' '}· semaine {pct(b.weekUsed)}
-        </Text>
+        <Box flexGrow={1} minWidth={10} height={1}>
+          <Box flexGrow={ratio} height={1} backgroundColor={color} />
+          <Box flexGrow={1 - ratio} height={1} backgroundColor="inactive" />
+        </Box>
+        <Box flexShrink={0}>
+          <Text color={color}>
+            {'  '}{status}
+          </Text>
+          {big ? <Text color="warning">{'  '}· dernier message : {pct(big.cost)}</Text> : null}
+          <Text dimColor>
+            {' '}· semaine {pct(b.weekUsed)}
+          </Text>
+        </Box>
       </Box>
     )
   })
