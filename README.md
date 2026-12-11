@@ -5,7 +5,7 @@ Un mod Claude Code qui t'empêche de brûler ta limite hebdo en 2 jours.
 Il prend ce qu'il te reste de ta limite de la semaine, le divise par le nombre de jours avant la remise à zéro, et affiche ton **budget du jour** au-dessus du prompt :
 
 ```
-■■■□□□□□□□ Aujourd'hui 3,1 % / 10,3 % (reste 7,2 %) · semaine 31,1 % · nouvelle journée dans 20 h
+▰▰▰▰▱▱▱▱▱▱▱▱▱▱  Aujourd'hui 3,1 % / 10,3 % (reste 7,2 %) · semaine 31,1 % · nouvelle journée dans 20 h
 ```
 
 ## Ce qu'il fait

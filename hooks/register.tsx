@@ -28,11 +28,19 @@ function duration(ms: number): string {
   return `${minutes} min`
 }
 
-/** ■■■□□□□□□□ */
-function bar(used: number, total: number, cells = 10): string {
+/**
+ * Une barre en blocs : ▰▰▰▰▱▱▱▱▱▱▱▱▱▱
+ * `full` est la partie remplie (colorée), `rest` la partie vide (grisée).
+ */
+function bar(used: number, total: number, cells = 14): { full: string; rest: string } {
   const ratio = total > 0 ? Math.min(1, Math.max(0, used / total)) : 1
-  const full = Math.round(ratio * cells)
-  return '■'.repeat(full) + '□'.repeat(cells - full)
+  const filled = Math.round(ratio * cells)
+  return { full: '▰'.repeat(filled), rest: '▱'.repeat(cells - filled) }
+}
+
+function barText(used: number, total: number): string {
+  const { full, rest } = bar(used, total)
+  return full + rest
 }
 
 /**
@@ -92,11 +100,11 @@ function details(b: Budget): string {
   const left = b.perDay - b.usedToday
 
   const lines = [
-    `Aujourd'hui : ${pct(b.usedToday)} utilisés sur ${pct(b.perDay)} ${bar(b.usedToday, b.perDay)}`,
+    `Aujourd'hui : ${pct(b.usedToday)} utilisés sur ${pct(b.perDay)}  ${barText(b.usedToday, b.perDay)}`,
     left >= 0 ? `Il te reste ${pct(left)} pour aujourd'hui.` : `Tu as dépassé de ${pct(-left)} aujourd'hui.`,
     `Nouvelle journée dans ${duration(b.msToNewDay)}.`,
     '',
-    `Semaine : ${pct(b.weekUsed)} utilisés, ${pct(Math.max(0, 100 - b.weekUsed))} restants ${bar(b.weekUsed, 100)}`,
+    `Semaine : ${pct(b.weekUsed)} utilisés, ${pct(Math.max(0, 100 - b.weekUsed))} restants  ${barText(b.weekUsed, 100)}`,
     `Remise à zéro dans ${duration(b.msToReset)} (${b.daysLeft} journée${b.daysLeft > 1 ? 's' : ''} restante${b.daysLeft > 1 ? 's' : ''}).`,
   ]
 
@@ -161,11 +169,14 @@ export const register: Register = on => {
     const left = b.perDay - b.usedToday
     const color = left < 0 ? 'error' : left < b.perDay * 0.2 ? 'warning' : 'success'
     const status = left < 0 ? `dépassé de ${pct(-left)}` : `reste ${pct(left)}`
+    const { full, rest } = bar(b.usedToday, b.perDay)
 
     return (
       <Box>
+        <Text color={color}>{full}</Text>
+        <Text dimColor>{rest}</Text>
         <Text color={color}>
-          {bar(b.usedToday, b.perDay)} Aujourd'hui {pct(b.usedToday)} / {pct(b.perDay)} ({status})
+          {'  '}Aujourd'hui {pct(b.usedToday)} / {pct(b.perDay)} ({status})
         </Text>
         <Text dimColor>
           {' '}· semaine {pct(b.weekUsed)} · nouvelle journée dans {duration(b.msToNewDay)}
